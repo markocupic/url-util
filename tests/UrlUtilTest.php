@@ -16,15 +16,16 @@ namespace Markocupic\UrlUtil\Test;
 
 use Markocupic\UrlUtil\UrlUtil;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Class UrlUtilTest
+ * Class UrlUtilTest.
  *
  * Tests the addQueryParam method of the UrlUtil class.
  */
-class UrlUtilTest
+class UrlUtilTest extends TestCase
 {
     private UrlUtil $urlUtil;
 
@@ -91,7 +92,8 @@ class UrlUtilTest
         $this->requestStackMock
             ->expects($this->once())
             ->method('getCurrentRequest')
-            ->willReturn($request);
+            ->willReturn($request)
+        ;
 
         $result = $this->urlUtil->addQueryParam('key', 'value');
 
