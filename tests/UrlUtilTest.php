@@ -14,7 +14,6 @@ declare(strict_types=1);
 
 namespace Markocupic\UrlUtil\Test;
 
-use Contao\TestCase\ContaoTestCase;
 use Markocupic\UrlUtil\UrlUtil;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\HttpFoundation\Request;
@@ -25,7 +24,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * Tests the addQueryParam method of the UrlUtil class.
  */
-class UrlUtilTest extends ContaoTestCase
+class UrlUtilTest
 {
     private UrlUtil $urlUtil;
 
