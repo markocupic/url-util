@@ -18,11 +18,13 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 class UrlUtil
 {
-    private RequestStack $requestStack;
+    private const PROTECTED_PARAMS = ['language'];
 
-    public function __construct(RequestStack $requestStack)
-    {
-        $this->requestStack = $requestStack;
+    private const QUERY_BUILD_FLAGS = PHP_QUERY_RFC3986;
+
+    public function __construct(
+        private readonly RequestStack $requestStack,
+    ) {
     }
 
     public function addQueryParam(string $key, string $value, string|null $url = null): string
@@ -30,58 +32,32 @@ class UrlUtil
         $key = trim($this->decodeAmpersands($key), '&');
         $value = trim($this->decodeAmpersands($value), '&');
 
+        if (str_contains($value, ',')) {
+            $values = array_map('trim', explode(',', $value));
+
+            return $this->updateQuery($url, [$key => $values]);
+        }
+
         return $this->updateQuery($url, [$key => $value]);
     }
 
     public function removeQueryParam(array $keys, string|null $url = null): string
     {
-        $preparedUrl = $this->prepareUrl($url);
-        $parts = parse_url($preparedUrl);
+        $parts = $this->parseUrl($url);
         $query = $this->extractQueryArray($parts);
 
         foreach ($keys as $key) {
             unset($query[$key]);
         }
 
-        $parts['query'] = http_build_query($query);
+        $parts['query'] = $this->buildQueryString($query);
 
         return $this->buildUrl($parts);
     }
 
-    public function getScheme(string|null $url = null): string|null
-    {
-        return $this->getUrlPart($url, 'scheme');
-    }
-
-    public function getHost(string|null $url = null): string|null
-    {
-        return $this->getUrlPart($url, 'host');
-    }
-
-    public function getPort(string|null $url = null): int|null
-    {
-        return $this->getUrlPart($url, 'port');
-    }
-
-    public function getQuery(string|null $url = null): string|null
-    {
-        return $this->getUrlPart($url, 'query');
-    }
-
-    public function getFragment(string|null $url = null): string|null
-    {
-        return $this->getUrlPart($url, 'fragment');
-    }
-
     private function getCurrentUrl(): string
     {
-        $request = $this->requestStack->getCurrentRequest();
-
-        if (!$request) {
-            throw new \RuntimeException('No current request available.');
-        }
-
-        return $request->getUri();
+        return $this->requestStack->getCurrentRequest()->getUri();
     }
 
     private function buildUrl(array $parts): string
@@ -94,6 +70,18 @@ class UrlUtil
             .(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
     }
 
+    private function parseUrl(string|null $url = null): array
+    {
+        $preparedUrl = $this->prepareUrl($url);
+        $parts = parse_url($preparedUrl);
+
+        if (false === $parts) {
+            throw new \InvalidArgumentException('Invalid URL provided.');
+        }
+
+        return $parts;
+    }
+
     private function prepareUrl(string|null $url = null): string
     {
         $url = $url ?? $this->getCurrentUrl();
@@ -101,47 +89,39 @@ class UrlUtil
         return $this->decodeAmpersands($url);
     }
 
-    /**
-     * Extract a specific part from a URL.
-     *
-     * @param string|null $url  Optional URL, defaults to current request URL
-     * @param string      $part The URL part to extract (scheme, host, port, query, fragment, etc.)
-     */
-    private function getUrlPart(string|null $url, string $part): int|string|null
+    private function updateQuery(string|null $url, array $paramsNew): string
     {
-        $preparedUrl = $this->prepareUrl($url);
-        $parts = parse_url($preparedUrl);
+        $parts = $this->parseUrl($url);
+        $paramsPresent = $this->extractQueryArray($parts);
+        $params = array_merge($paramsPresent, $paramsNew);
 
-        return $parts[$part] ?? null;
-    }
+        foreach (self::PROTECTED_PARAMS as $param) {
+            unset($params[$param]);
+        }
 
-    /**
-     * Update query parameters in a URL.
-     *
-     * @param string|null $url    Optional URL, defaults to current request URL
-     * @param array       $params Key-value pairs to add or update
-     */
-    private function updateQuery(string|null $url, array $params): string
-    {
-        $preparedUrl = $this->prepareUrl($url);
-
-        $parts = parse_url($preparedUrl);
-        $query = $this->extractQueryArray($parts);
-        $query = array_merge($query, $params);
-
-        // Do not allow changing the language by url manipulation
-        unset($query['language']);
-
-        $parts['query'] = http_build_query($query);
+        $parts['query'] = $this->buildQueryString($params);
 
         return $this->buildUrl($parts);
     }
 
-    /**
-     * Extract a query string as an associative array.
-     *
-     * @param array $parts Parsed URL parts from parse_url()
-     */
+    private function buildQueryString(array $params): string
+    {
+        if (empty($params)) {
+            return '';
+        }
+
+        $queryString = http_build_query($params, '', '&', self::QUERY_BUILD_FLAGS);
+
+        // Remove indexes foo[0]=bar&foo[1]=baz -> foo[]=bar&foo[]=baz
+        $result = preg_replace('/%5B[0-9]+%5D=/simU', '%5B%5D=', $queryString);
+
+        if (null === $result) {
+            throw new \RuntimeException('Regex error in buildQueryString');
+        }
+
+        return $result;
+    }
+
     private function extractQueryArray(array $parts): array
     {
         $query = [];
@@ -155,6 +135,12 @@ class UrlUtil
 
     private function decodeAmpersands(string $string): string
     {
-        return preg_replace('/&(amp;)?/i', '&', $string);
+        $result = preg_replace('/&(amp;)?/i', '&', $string);
+
+        if (null === $result) {
+            throw new \RuntimeException('Regex error in decodeAmpersands');
+        }
+
+        return $result;
     }
 }
