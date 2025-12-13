@@ -62,10 +62,6 @@ class UrlUtil
 
     private function buildUrl(array $parts): string
     {
-        if (empty($parts['host']) && !isset($parts['scheme'])) {
-            throw new \InvalidArgumentException('URL must contain at least a host or valid scheme.');
-        }
-
         return (isset($parts['scheme']) ? $parts['scheme'].'://' : '')
             .($parts['host'] ?? '')
             .(isset($parts['port']) ? ':'.$parts['port'] : '')

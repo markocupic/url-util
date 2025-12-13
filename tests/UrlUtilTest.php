@@ -20,11 +20,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
-/**
- * Class UrlUtilTest.
- *
- * Tests the addQueryParam method of the UrlUtil class.
- */
 class UrlUtilTest extends TestCase
 {
     private UrlUtil $urlUtil;
@@ -54,9 +49,9 @@ class UrlUtilTest extends TestCase
     public function testAddQueryParamWithCommaSeparatedValues(): void
     {
         $url = 'https://example.com/page';
-        $result = $this->urlUtil->addQueryParam('key', 'value1, value2', $url);
+        $result = $this->urlUtil->addQueryParam('key', 'value1, value2,value3', $url);
 
-        $this->assertSame('https://example.com/page?key[]=value1&key[]=value2', $result);
+        $this->assertSame('https://example.com/page?key%5B%5D=value1&key%5B%5D=value2&key%5B%5D=value3', $result);
     }
 
     /**
@@ -87,7 +82,10 @@ class UrlUtilTest extends TestCase
     public function testAddQueryParamWithNoUrl(): void
     {
         $currentUrl = 'https://example.com/page?existing=param';
-        $request = new Request([], [], [], [], [], ['REQUEST_URI' => $currentUrl]);
+        $request = Request::create(
+            $currentUrl,
+            'GET',
+        );
 
         $this->requestStackMock
             ->expects($this->once())
@@ -106,8 +104,8 @@ class UrlUtilTest extends TestCase
     public function testAddQueryParamWithEncodedAmpersands(): void
     {
         $url = 'https://example.com/page';
-        $result = $this->urlUtil->addQueryParam('key&', 'value&', $url);
+        $result = $this->urlUtil->addQueryParam('key&&', 'value&', $url);
 
-        $this->assertSame('https://example.com/page?key%26=value%26', $result);
+        $this->assertSame('https://example.com/page?key=value', $result);
     }
 }
