@@ -25,13 +25,16 @@
         "symfony/http-foundation": "^6.1 || ^7.0 || ^8.0"
     },
     "require-dev": {
-        "contao/manager-plugin": "^2.12",
         "contao/easy-coding-standard": "^6.13"
     },
     "autoload": {
         "psr-4": {
             "Markocupic\\UrlUtil\\": "src/"
         }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
     },
     "scripts": {
         "cs-fixer": "@php tools/ecs/vendor/bin/ecs check config/ contao/ src/ templates/ tests/ --config tools/ecs/config.php --fix --ansi",
